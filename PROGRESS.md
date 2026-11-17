@@ -1,5 +1,32 @@
 # Project progress
 
+## Maintenance checkpoint — 2026-11-17 — private GitHub publication
+
+At the user's explicit request, initialized local Git on `main` and published
+the source to the private repository
+[alvaroo-3011/Doc_Processing](https://github.com/alvaroo-3011/Doc_Processing).
+The repository was created private and its visibility rechecked before upload.
+Initial source commit `c1db4135556149e0a40ad454bd24c802ca1819e2` was pushed;
+authenticated GitHub verification confirmed private visibility, matching local/
+remote main commits and identical 52-file inventories. This entry records that
+source push; a subsequent documentation-only checkpoint does not change app code.
+
+Only application code, owned clean notebooks, tests, lock/configuration and
+documentation/source inventory are tracked. PDFs, the original reference notebook,
+generated results, ZIPs/wheels, model caches, environments and publication helper/
+diagnostics remain local/ignored. Expanded `.gitignore` to protect PDFs anywhere,
+environment variants and private-key files. The staged file/secret-pattern check
+passed and both published notebooks have no saved outputs; this is not a formal
+security audit. No originals or RAG files were changed or uploaded.
+
+Check rerun: `.venv/Scripts/python.exe -m pytest tests/unit -q --basetemp
+artifacts/checks/pytest-publish-20261117` — **122 passed in 22.23 seconds**.
+No expensive model conversion was repeated. Local publication evidence is in
+ignored `artifacts/github-publication.json`; it contains repository/commit
+verification, not credentials. Existing Git authentication was used without
+committing tokens or changing global packages. Application version remains 0.1.1;
+the live Colab confirmation and M3/full M4/M5 work below remain pending.
+
 ## Current checkpoint — 2026-10-16 — single-PDF Colab notebook implemented
 
 At the user's request, the single-PDF part of M4 was prioritized before M3.
