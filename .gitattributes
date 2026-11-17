@@ -1,0 +1,5 @@
+# Preserve exact lock/notebook/schema/source bytes across Windows and Colab clones.
+* text=auto eol=lf
+*.pdf binary
+*.zip binary
+*.whl binary

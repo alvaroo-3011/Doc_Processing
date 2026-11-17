@@ -16,7 +16,9 @@ documentation/source inventory are tracked. PDFs, the original reference noteboo
 generated results, ZIPs/wheels, model caches, environments and publication helper/
 diagnostics remain local/ignored. Expanded `.gitignore` to protect PDFs anywhere,
 environment variants and private-key files. The staged file/secret-pattern check
-passed and both published notebooks have no saved outputs; this is not a formal
+passed. `.gitattributes` preserves LF on checkout so the pinned lock checksum and
+source/schema bytes are consistent between Windows and Colab clones. Both
+published notebooks have no saved outputs; this is not a formal
 security audit. No originals or RAG files were changed or uploaded.
 
 Check rerun: `.venv/Scripts/python.exe -m pytest tests/unit -q --basetemp
