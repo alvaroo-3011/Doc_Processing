@@ -1,0 +1,40 @@
+Six representative guidance PDFs
+Downloaded from the European Commission Public Health website on 2026-10-15.
+PDF bytes are preserved as downloaded.
+The online revisions may differ from older conversion inputs.
+
+MDCG_2021-24_rev1.pdf
+Guidance on classification of medical devices - revision 1, April 2026
+Pages: 59
+Source: https://health.ec.europa.eu/document/download/cbb19821-a517-4e13-bf87-fdc6ddd1782e_en?filename=mdcg_2021-24_en.pdf
+SHA-256: 6bd1d1f4f6733ba38d5e9e904fe0cc2d1be60b6a30a1c1750a28e555e7fa2541
+
+MDCG_2022-5_rev1.pdf
+Guidance on borderline between medical devices and medicinal products - revision 1, October 2024
+Pages: 28
+Source: https://health.ec.europa.eu/document/download/b5a27717-229f-4d7a-97b1-e1c7d819e579_en?filename=mdcg_2022-5_en.pdf
+SHA-256: 18f5a6ed9ff6535207f61e2ba79c3f264a91e1376002f786881d2ea2e9c0b4ea
+
+MDCG_2023-5.pdf
+Guidance on qualification and classification of Annex XVI products - December 2023
+Pages: 14
+Source: https://health.ec.europa.eu/system/files/2023-12/mdcg_2023-5_en.pdf
+SHA-256: aa300d63738815955a7d3e32b4cb6cc7ab63530827ad3cad562f97ea4d2fcd36
+
+MDCG_2021-26.pdf
+Questions and Answers on repackaging and relabelling activities under Article 16 - October 2021
+Pages: 8
+Source: https://health.ec.europa.eu/document/download/4c7bd740-d7c3-4f7b-9a4d-249121a67b8a_en
+SHA-256: 42879b2045394d84e051d7e46c50dba524b6b14209deddb895fd24209bc9a2ea
+
+MDCG_2021-13_rev1.pdf
+Questions and answers on registration in EUDAMED of certain actors - revision 1, July 2021
+Pages: 7
+Source: https://health.ec.europa.eu/document/download/8e9adf30-71b5-4faf-a8fb-b35ce4804440_en?filename=md_mdcg_2021-13_q-a-actor_registr_eudamed_en.pdf
+SHA-256: 335206537336d480f0959800e147add4266078d9b287855195ad7eb0038758c6
+
+Borderline_Classification_Manual_v5_April_2026.pdf
+Manual on borderline and classification under MDR and IVDR - version 5, April 2026
+Pages: 32
+Source: https://health.ec.europa.eu/document/download/71a87df8-5ca1-4555-b453-b65bdf8de909_en?filename=md_borderline_manual_en.pdf
+SHA-256: bbd84361e46646bd49cfb1692d2dda8d09190de9f1186902bbec401ef0a907ef

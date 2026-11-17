@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:guidance-pdf-converter:document:1.0",
+  "title": "Independent PDF document, version 1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "document_id", "source", "processing", "export", "quality", "pages", "assets"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "document_id": {"$ref": "#/$defs/hash"},
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["filename", "sha256", "page_count"],
+      "properties": {"filename": {"type": "string", "minLength": 1}, "sha256": {"$ref": "#/$defs/hash"}, "page_count": {"type": "integer", "minimum": 1}}
+    },
+    "processing": {
+      "type": "object", "additionalProperties": false,
+      "required": ["app_version", "implementation_sha256", "engine", "model", "profile", "attempt", "environment_reference", "settings", "evidence_origin"],
+      "properties": {
+        "app_version": {"type": "string"}, "implementation_sha256": {"$ref": "#/$defs/hash"}, "engine": {"type": "object"}, "model": {"type": "object"},
+        "profile": {"type": "object"}, "attempt": {"type": "integer", "minimum": 1, "maximum": 3},
+        "environment_reference": {"type": "string"}, "settings": {"type": "object"}, "evidence_origin": {"type": "string"}
+      }
+    },
+    "export": {
+      "type": "object", "additionalProperties": false,
+      "required": ["format", "include_footnotes", "include_references", "excluded_blocks"],
+      "properties": {
+        "format": {"enum": ["json", "markdown"]}, "include_footnotes": {"type": "boolean"}, "include_references": {"type": "boolean"},
+        "excluded_blocks": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["block_id", "classification", "reason"],
+          "properties": {"block_id": {"type": "string"}, "classification": {"enum": ["footnote", "reference"]}, "reason": {"type": "string"}}
+        }}
+      }
+    },
+    "quality": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "validation_profile", "findings", "limitation"],
+      "properties": {
+        "status": {"enum": ["needs_review", "validated"]}, "validation_profile": {"type": "string"},
+        "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}}, "limitation": {"type": "string"}
+      }
+    },
+    "pages": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/page"}},
+    "assets": {"type": "array", "items": {"$ref": "#/$defs/asset"}}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "bbox": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}},
+    "span": {
+      "type": "object", "additionalProperties": false, "required": ["page_number", "bbox"],
+      "properties": {"page_number": {"type": "integer", "minimum": 1}, "bbox": {"oneOf": [{"$ref": "#/$defs/bbox"}, {"type": "null"}]}}
+    },
+    "finding": {
+      "type": "object", "additionalProperties": false,
+      "required": ["code", "severity", "stage", "page_number", "block_id", "message", "evidence"],
+      "properties": {
+        "code": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]+$"}, "severity": {"enum": ["blocking", "warning", "info"]},
+        "stage": {"type": "string"}, "page_number": {"type": ["integer", "null"], "minimum": 1},
+        "block_id": {"type": ["string", "null"]}, "message": {"type": "string"}, "evidence": {"type": "object"}
+      }
+    },
+    "page": {
+      "type": "object", "additionalProperties": false,
+      "required": ["page_number", "page_label", "width", "height", "rotation", "blocks"],
+      "properties": {
+        "page_number": {"type": "integer", "minimum": 1}, "page_label": {"type": ["string", "null"]},
+        "width": {"type": "number", "exclusiveMinimum": 0}, "height": {"type": "number", "exclusiveMinimum": 0},
+        "rotation": {"enum": [0, 90, 180, 270]}, "blocks": {"type": "array", "items": {"$ref": "#/$defs/block"}}
+      }
+    },
+    "block": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "type", "order", "parent_id", "source_spans", "text", "html", "heading_level", "list", "table", "asset_ids", "classification"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^b-[a-f0-9]{20}$"},
+        "type": {"enum": ["paragraph", "heading", "list_item", "container", "caption", "footnote", "reference", "figure", "table", "header", "footer", "equation", "code", "unknown"]},
+        "order": {"type": "integer", "minimum": 0}, "parent_id": {"type": ["string", "null"]},
+        "source_spans": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/span"}},
+        "text": {"type": "string"}, "html": {"type": "string"}, "heading_level": {"type": ["integer", "null"], "minimum": 1, "maximum": 6},
+        "list": {"oneOf": [{"type": "null"}, {"type": "object", "additionalProperties": false, "required": ["level", "ordered"], "properties": {"level": {"type": "integer", "minimum": 0}, "ordered": {"type": ["boolean", "null"]}}}]},
+        "table": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/table"}]},
+        "asset_ids": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+        "classification": {"type": "object", "additionalProperties": false, "required": ["confidence", "reason"], "properties": {"confidence": {"enum": ["known", "uncertain", "not_applicable"]}, "reason": {"type": "string"}}}
+      },
+      "allOf": [
+        {"if": {"properties": {"type": {"const": "table"}}}, "then": {"properties": {"table": {"$ref": "#/$defs/table"}}}},
+        {"if": {"properties": {"type": {"const": "heading"}}}, "then": {"properties": {"heading_level": {"type": "integer"}}}},
+        {"if": {"properties": {"type": {"const": "list_item"}}}, "then": {"properties": {"list": {"type": "object"}}}}
+      ]
+    },
+    "table": {
+      "type": "object", "additionalProperties": false,
+      "required": ["rows", "columns", "cells", "header", "span_assessment", "candidate_ids", "proposed_header_rows", "continuation_id"],
+      "properties": {
+        "rows": {"type": "integer", "minimum": 0}, "columns": {"type": "integer", "minimum": 0},
+        "cells": {"type": "array", "items": {"$ref": "#/$defs/cell"}},
+        "header": {"type": "object", "additionalProperties": false, "required": ["status", "rows", "evidence"], "properties": {"status": {"enum": ["known", "none", "unknown"]}, "rows": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 0}}, "evidence": {"type": "string"}}},
+        "span_assessment": {"enum": ["engine_only", "source_verified", "unknown"]},
+        "candidate_ids": {"type": "array", "items": {"type": "string"}},
+        "proposed_header_rows": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+        "continuation_id": {"type": ["string", "null"]}
+      }
+    },
+    "cell": {
+      "type": "object", "additionalProperties": false,
+      "required": ["row", "column", "rowspan", "colspan", "text", "html", "source_span"],
+      "properties": {
+        "row": {"type": "integer", "minimum": 0}, "column": {"type": "integer", "minimum": 0},
+        "rowspan": {"type": "integer", "minimum": 1}, "colspan": {"type": "integer", "minimum": 1},
+        "text": {"type": "string"}, "html": {"type": "string"}, "source_span": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/span"}]}
+      }
+    },
+    "asset": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "path", "media_type", "sha256", "source_span", "caption_block_ids", "method"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^a-[a-f0-9]{20}$"}, "path": {"type": "string", "pattern": "^assets/[A-Za-z0-9_-]+\\.(png|jpg|jpeg|webp)$"},
+        "media_type": {"enum": ["image/png", "image/jpeg", "image/webp"]}, "sha256": {"$ref": "#/$defs/hash"},
+        "source_span": {"$ref": "#/$defs/span"}, "caption_block_ids": {"type": "array", "items": {"type": "string"}},
+        "method": {"enum": ["marker-render", "source-page-region-render"]}
+      }
+    }
+  }
+}

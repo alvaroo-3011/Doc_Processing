@@ -1,0 +1,26 @@
+.venv/
+.venv-repro/
+.venv-py313/
+.uv-cache/
+.cache/
+artifacts/
+dist/
+build/
+*.egg-info/
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+Representative_Guidance_PDFs/*.pdf
+*.zip
+.env
+.env.*
+!.env.example
+!.env.template
+*.pem
+*.key
+*.p12
+*.pfx
+*.pdf
+*.whl
+Functions_Marker_Transformations (1).ipynb
+
