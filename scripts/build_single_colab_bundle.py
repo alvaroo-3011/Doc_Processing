@@ -11,13 +11,15 @@ import tomllib
 import zipfile
 
 
-def build_bundle(root: Path, target: Path | None = None) -> Path:
+def build_bundle(root: Path, target: Path | None = None, *, notebook_name: str = "convert_single_pdf_colab.ipynb",
+                 quickstart: str = "docs/colab-quickstart.md", workflow: str = "single-document-m1-m2",
+                 required_modules=("pdf_converter/colab.py",), suffix: str = "") -> Path:
     version = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     wheel = root / f"dist/guidance_pdf_converter-{version}-py3-none-any.whl"
-    notebook = root / "notebooks/convert_single_pdf_colab.ipynb"
+    notebook = root / "notebooks" / notebook_name
     paths = {wheel.name: wheel, notebook.name: notebook,
              "requirements-cpu.lock": root / "requirements-cpu.lock",
-             "START_HERE.md": root / "docs/colab-quickstart.md"}
+             "START_HERE.md": root / quickstart}
     for path in paths.values():
         if not path.is_file():
             raise FileNotFoundError(path)
@@ -34,9 +36,9 @@ def build_bundle(root: Path, target: Path | None = None) -> Path:
                 raise ValueError("Distribute an unexecuted notebook without private outputs")
             compile("".join(cell["source"]), cell["id"], "exec")
     with zipfile.ZipFile(wheel) as package:
-        if package.testzip() is not None or not {"pdf_converter/colab.py", "pdf_converter/schemas/document-v1.schema.json"} <= set(package.namelist()):
+        if package.testzip() is not None or not {*required_modules, "pdf_converter/schemas/document-v1.schema.json"} <= set(package.namelist()):
             raise ValueError("Wheel is incomplete or corrupt")
-    target = target or root / f"dist/pdf-converter-colab-{version}.zip"
+    target = target or root / f"dist/pdf-converter-colab{suffix}-{version}.zip"
     if target.exists():
         raise FileExistsError("Use a new ZIP path; earlier bundles must remain intact")
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -46,7 +48,7 @@ def build_bundle(root: Path, target: Path | None = None) -> Path:
         with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for name, path in paths.items():
                 archive.write(path, arcname=name)
-            index = {"app_version": version, "workflow": "single-document-m1-m2", "actual_colab_tested": False,
+            index = {"app_version": version, "workflow": workflow, "actual_colab_tested": False,
                      "files": {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in paths.items()}}
             archive.writestr("bundle-index.json", json.dumps(index, indent=2))
         with zipfile.ZipFile(temporary) as archive:

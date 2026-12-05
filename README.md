@@ -1,45 +1,93 @@
 # PDF Converter
 
-Standalone Marker-based converter for digital PDFs, using one Python core for
-local Python and Colab. M0 feasibility and the experimental M1/M2 single-document
-core are implemented. No release/accuracy claim yet. See [PROGRESS.md](PROGRESS.md).
+Standalone Marker-based converter for folders of digital PDFs, using one Python
+core for the local command line and Colab. M0-M4 are implemented; M5
+(calibration/representative evaluation) has not started. No release/accuracy
+claim yet. See [PROGRESS.md](PROGRESS.md).
 
 The source PDFs and reference notebook are read-only inputs. Dependency/model
 downloads are required during setup. Conversion uses local models with external
 LLM integration disabled. Model licences remain those of the upstream authors.
 
+**Every current usable export is `needs_review`.** The validation profile
+`preservation-experimental-1` is deliberately uncalibrated, so nothing is routed
+to `outputs/` yet. That changes only after M5 calibration evidence.
+
 ## Milestones
 
 M0: runtime feasibility. M1: independent document schema and exports. M2:
-preservation checks and conservative exclusions. These are implemented; the
-validation profile remains uncalibrated. Next: M3 batch/recovery, M4 full
-CLI/notebook usability, M5 calibration/representative evaluation.
+preservation checks and conservative exclusions. M3: batch passes, isolated
+failures, bounded recovery, manifests, safe resume. M4: CLI, batch Colab notebook,
+portable ZIP. Next: M5 calibration, held-out review, measured capacity.
 
-## Google Colab: single-PDF converter (0.1.1)
+## Convert a folder locally (M3/M4, package 0.2.0)
 
-Use `dist/pdf-converter-colab-0.1.1.zip`, not an old M0 bundle.
-Full instructions: [Colab quickstart](docs/colab-quickstart.md).
+After local setup below:
 
-1. Unzip it locally. Open `convert_single_pdf_colab.ipynb` in Colab using
-   **File → Upload notebook**, in a fresh Python 3.12/3.13 CPU runtime.
-2. In setup step 1 upload exactly `guidance_pdf_converter-0.1.1-py3-none-any.whl`
-   and `requirements-cpu.lock`. Do not upload the ZIP or PDF at this stage.
-3. Run model setup (step 2), then upload one digital PDF (step 3).
-4. Choose Markdown or JSON and inclusion flags (step 4), convert (step 5), and
-   download the results ZIP (step 6). Open its `report.md` first.
+```powershell
+.venv/Scripts/python.exe -m pdf_converter --input "C:\Users\me\PDFs" --format markdown --model-dir .cache/layout
+```
 
-It uses the same M1/M2 core in a private worker; Colab's NumPy is not replaced.
-No Drive mount, API key or GPU. Repeated conversion cells show their saved
-outcome, not another attempt. Changed inputs/settings require a new session;
-download existing results before starting over. Error diagnostics can be
-downloaded even if setup fails. Models/environments/caches/_work are excluded.
+Run without `--input`/`--format` in a terminal to be asked for them (pasted paths
+with quotes or spaces work). Options: `--output-root <folder>` (default
+`<input>_converted` beside the input), `--exclude-footnotes`,
+`--exclude-references`, `--zip` (one portable results ZIP beside the run),
+`--download-models` (explicit setup download into `--model-dir`), and
+`--resume <run folder>`. Without `--model-dir` the tool uses
+`PDF_CONVERTER_MODEL_DIR` or a per-user cache folder.
 
-This new notebook is **locally checked, not yet live-Colab-tested**. The earlier
-0.0.3 M0 probe has actual Colab evidence, but that does not certify this notebook.
-All current usable exports stay `needs_review`; there is still no automatic
-repair, batch conversion or resume. See [Colab checkpoint](docs/colab-single-evidence.md).
+Behaviour:
 
-## Convert one PDF locally (M1/M2, current package 0.1.1)
+- **Preflight before models:** only the folder's direct `.pdf`/`.PDF` files; any
+  other file stops the run with a list; subfolders are reported, not scanned.
+- **Pass 1 over every PDF, then recovery.** A retry happens only for a recorded
+  recoverable cause (transient I/O, interruption, or an environment problem fixed
+  before resume), preferring saved raw extraction over re-running models. Corrupt
+  input, scanned-only PDFs and deterministic errors are not retried. `needs_review`
+  findings have no tested repair strategy yet, so they are not reprocessed.
+  At most 3 attempts per document per run, including resume.
+- **Run-level problems** (missing model, memory, full disk) stop the run instead
+  of spending every document's budget; fix and `--resume`.
+- Each run gets a new folder: `manifest.json` (ledger), `report.md`/`report.json`,
+  `review/<doc-key>/` (UNVERIFIED draft, assets, `issues.json`, source copy),
+  `outputs/<doc-key>/` (validated only), `diagnostics/<doc-key>/attempt-NN/`.
+  Originals are never moved or modified; checksums are re-verified at the end.
+- **Resume** requires unchanged inputs, settings, code, profile and extraction
+  identity, and intact recorded artifacts. Unfinished attempts count toward the
+  limit; unrecorded packages are quarantined into diagnostics, never trusted.
+
+Exit codes: `0` all validated, `1` run/input/environment failure, `2` finished
+with documents not validated (normal today), `130` interrupted.
+
+The same core from Python/Jupyter:
+
+```python
+from pdf_converter.batch import convert_folder, resume_run
+from pdf_converter.config import ExportOptions
+
+manifest = convert_folder("PDFs", ExportOptions("json"), model_dir=".cache/layout")
+```
+
+Model-free regression with cached extraction (developer option, no model run):
+
+```powershell
+.venv/Scripts/python.exe -m pdf_converter --input "artifacts/m3/real-inputs dev set" --format markdown --output-root artifacts/m3/real-runs --evidence-dir artifacts/m0/local-manual-03 --evidence-dir artifacts/m0/local-annex-xvi-offline --evidence-dir artifacts/m1-m2/live-2021-26-json-01 --zip
+```
+
+Evidence: [M3/M4 checkpoint](docs/m3-m4-evidence.md).
+
+## Google Colab: batch notebook (0.2.0)
+
+Use `dist/pdf-converter-colab-0.2.0.zip`. Instructions: [batch Colab
+quickstart](docs/colab-batch-quickstart.md). Upload the wheel and lock in step 1,
+then any number of PDFs in step 3. Re-running the convert cell continues the
+same run; interrupting it stops the worker cleanly. Step 6 downloads one ZIP.
+**Locally checked with simulated Colab file APIs; not yet live-Colab-tested.**
+
+The earlier single-PDF notebook (`dist/pdf-converter-colab-0.1.1.zip`) is kept
+for reference; the batch notebook handles one PDF as well.
+
+## Convert one PDF locally (M1/M2 development command)
 
 After local setup below, use a **fresh** output directory:
 
@@ -159,11 +207,15 @@ agreement in the latter did **not** establish correct extraction.
 .venv/Scripts/python.exe -m pytest tests/unit
 uv pip check --python .venv/Scripts/python.exe
 .venv/Scripts/python.exe -m build --wheel --no-isolation
-.venv/Scripts/python.exe scripts/build_single_colab_bundle.py
+.venv/Scripts/python.exe scripts/build_colab_batch_bundle.py
+.venv/Scripts/python.exe scripts/check_batch_colab.py Representative_Guidance_PDFs/Borderline_Classification_Manual_v5_April_2026.pdf Representative_Guidance_PDFs/MDCG_2021-26.pdf Representative_Guidance_PDFs/MDCG_2023-5.pdf --evidence-dir artifacts/m0/local-manual-03 --evidence-dir artifacts/m0/local-annex-xvi-offline --evidence-dir artifacts/m1-m2/live-2021-26-json-01 --output artifacts/m4/notebook-e2e-new
 ```
 
-Single-PDF bundle builds create `dist/pdf-converter-colab-0.1.1.zip` and refuse to
-overwrite an existing archive. Use `--output <new-zip-path>` for another build.
+The batch bundle build creates `dist/pdf-converter-colab-0.2.0.zip` and refuses to
+overwrite an existing archive (`--output <new-zip-path>` for another build). The
+notebook check runs the real cells and the installed wheel's worker (so install
+the freshly built wheel with `uv pip install --no-deps --reinstall` first); only
+the Colab files API and setup readiness are simulated.
 The legacy `scripts/build_colab_bundle.py` remains tied to the M0 notebook's own
 historical wheel, rather than accidentally packaging it with the new version.
 

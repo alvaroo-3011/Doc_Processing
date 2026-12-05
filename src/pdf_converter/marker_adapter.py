@@ -96,6 +96,9 @@ class _LocalFastLayout:
                 for image, detection in zip(images, detections, strict=True)]
 
 
+_LOADED: dict = {}
+
+
 @dataclass
 class MarkerEvidence:
     raw: dict
@@ -103,10 +106,12 @@ class MarkerEvidence:
     images: dict[str, bytes]
 
 
-def extract(pdf: Path, model_dir: Path) -> MarkerEvidence:
-    """One extraction, two upstream renderers, local CPU, no OCR/LLM service."""
-    import io
+def load_runtime(model_dir: Path) -> dict:
+    """Verify pins/model, set the safe environment, import and load models once.
 
+    Callers can run this before any document attempt so native-library, policy
+    or model-load failures surface as run-level problems.
+    """
     for package, expected in (("marker-pdf", "2.0.0"), ("surya-ocr", "0.22.1")):
         if version(package) != expected:
             raise RuntimeError(f"Adapter requires {package}=={expected}")
@@ -122,10 +127,7 @@ def extract(pdf: Path, model_dir: Path) -> MarkerEvidence:
         "FONT_PATH": str(model_dir / "GoNotoCurrent-Regular.ttf"),
         "OUTPUT_IMAGE_FORMAT": "PNG",
     })
-    from marker.converters.pdf import PdfConverter
     from marker.models import create_model_dict
-    from marker.renderers.json import JSONRenderer
-    from marker.renderers.markdown import MarkdownRenderer
     from marker.settings import settings as marker_settings
     from surya.settings import settings
 
@@ -143,8 +145,25 @@ def extract(pdf: Path, model_dir: Path) -> MarkerEvidence:
         "OCR_ERROR_SERVER_AUTOSTART", "DETECTOR_SERVER_AUTOSTART",
     )):
         raise RuntimeError("Restart the kernel: Surya was imported before safe setup")
-    artifacts = create_model_dict()
-    artifacts["fast_layout_model"] = _LocalFastLayout(model_dir)
+    key = str(Path(model_dir).resolve())
+    if key not in _LOADED:
+        # Load once per process; Marker's own multi-file CLI reuses one model
+        # dict across documents. A sequential batch must not reload per PDF.
+        artifacts = create_model_dict()
+        artifacts["fast_layout_model"] = _LocalFastLayout(model_dir)
+        _LOADED.clear()
+        _LOADED[key] = artifacts
+    return _LOADED[key]
+
+
+def extract(pdf: Path, model_dir: Path) -> MarkerEvidence:
+    """One extraction, two upstream renderers, local CPU, no OCR/LLM service."""
+    import io
+
+    artifacts = load_runtime(model_dir)
+    from marker.converters.pdf import PdfConverter
+    from marker.renderers.json import JSONRenderer
+    from marker.renderers.markdown import MarkdownRenderer
     config = dict(MARKER_CONFIG)
     converter = PdfConverter(artifact_dict=artifacts, config=config, llm_service=None)
     if converter.llm_service is not None:
