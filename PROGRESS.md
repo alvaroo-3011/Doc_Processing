@@ -83,8 +83,8 @@ exports and release readiness. The historical entries below describe M0.
 | M0 feasibility | Complete with limitations: local + Colab real-PDF run and downloaded ZIP inspection |
 | M1 single document | Implemented: document-v1, shared JSON/Markdown, images/provenance, source-backed fixtures |
 | M2 validation | Implemented conservatively: regional table/source/export checks, exclusions, explicit uncertainty; calibration still pending |
-| M3 batch/recovery | Not started |
-| M4 usability | Single-PDF Colab notebook implemented/local checks; live confirmation and full batch CLI/notebook still pending |
+| M3 batch/recovery | Implemented 2026-12-05 (0.2.0): preflight, baseline-then-recovery passes, classified errors, ≤3 attempts incl. resume, atomic promotion, manifest/reports, safe resume, run lock. Table-repair strategies await M5 calibration; live model batch blocked by local Application Control |
+| M4 usability | Implemented 2026-12-05 (0.2.0): `python -m pdf_converter` CLI, batch Colab notebook + bundle, portable ZIP, docs. Live Colab run still pending |
 | M5 evaluation | Not started; reserve two PDFs as held-out inputs before conversions |
 
 No source PDF, reference notebook, or existing RAG artifact has been modified.
@@ -556,3 +556,38 @@ Next concrete action: run the new six-step notebook in a fresh Colab 3.12/3.13 C
 session with the manual, download its result ZIP and verify that actual worker
 report/source hashes/assets/review routing locally. Then continue M3 batch/recovery
 on the unchanged single-document core; full M4/M5 remain pending.
+
+## M3 batch/recovery + M4 usability — 2026-12-05 — version 0.2.0
+
+User asked to carry on with M3 and M4. Implemented both on the unchanged M1/M2
+extraction/validation core. Details, exact commands, hashes and limitations:
+[docs/m3-m4-evidence.md](docs/m3-m4-evidence.md).
+
+New: `pipeline.py` (shared attempt step; single.py refactored onto it, outputs
+byte-identical), `discovery.py` (preflight), `batch.py` (`convert_folder`,
+`resume_run`, manifest batch-1, classified bounded recovery, run lock),
+`reporting.py` (reports + portable ZIP with link checks), `__main__.py`
+(`python -m pdf_converter`, exit codes 0/1/2/130), `marker_adapter.load_runtime`
+(one model load per process, checked before any attempt),
+`notebooks/convert_pdfs_colab.ipynb`, `scripts/build_colab_batch_bundle.py`,
+`scripts/check_batch_colab.py`, `docs/colab-batch-quickstart.md`. Single-PDF
+notebook strings moved to 0.2.0 (code unchanged); bundle builder parameterized.
+
+- 150 unit tests passed (src and installed wheel). Single-document cached
+  regression passed. Real cached batch (4 PDFs) and notebook end-to-end (3 PDFs)
+  passed. Live model batch of 2 development PDFs passed (needs_review, 267 s).
+- The live run exposed a misclassified Application Control DLL block (counted as
+  transient); fixed by run-level runtime loading + Windows error mapping, tested.
+- Source PDF hashes unchanged; held-outs untouched. `.venv` now has the regular
+  0.2.0 wheel installed (`--no-deps`), not an editable install, so use
+  `PYTHONPATH=src` for source-tree tests or reinstall the rebuilt wheel.
+- Bundle: `dist/pdf-converter-colab-0.2.0.zip` (0.1.1 and older bundles intact).
+
+Remaining: live Colab run of the batch notebook; M5 calibration, table-repair
+recovery strategies justified by evidence, held-out review, a representative
+10-50 PDF batch with memory/time measurements.
+
+Next concrete action: upload `dist/pdf-converter-colab-0.2.0.zip` contents to a
+fresh Colab CPU runtime, run all six steps with 2-3 development PDFs, download
+the ZIP and inspect report/review routing/source hashes locally. Then start M5.
+

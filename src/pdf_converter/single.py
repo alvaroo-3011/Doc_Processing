@@ -13,13 +13,10 @@ import traceback
 
 from . import __version__
 from .config import ExportOptions, implementation_identity, profile_identity
-from .exporters import select_content, validate_export, write_export
 from .feasibility import walk
-from .models import finding, schema_errors
-from .normalize import identity, normalize, scale_bbox
+from .pipeline import build_package
 from .source import capture_images, collect_source
 from .storage import asset_name, atomic_bytes, atomic_json, sha256
-from .validation import validate_document
 
 
 def now():
@@ -28,32 +25,6 @@ def now():
 
 def _read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
-
-
-def _assets(raw, image_payloads, source_assets, package, source):
-    result = []
-    for page in raw.get("children") or []:
-        import re
-        match = re.fullmatch(r"/page/(\d+)(?:/Page/\d+)?", str(page.get("id", "")))
-        if not match:
-            raise ValueError("Unknown page identity in image evidence")
-        number = int(match[1]) + 1
-        original = next(p for p in source["pages"] if p["page_number"] == number)
-        for block in walk(page):
-            for origin in block.get("images") or {}:
-                name = asset_name(origin.replace("/", "_") + ".png")
-                if name not in image_payloads:
-                    continue  # normalization records the missing payload as blocking
-                atomic_bytes(package / "assets" / name, image_payloads[name])
-                result.append({"id": identity("a-", origin), "path": "assets/" + name,
-                    "media_type": "image/png", "sha256": sha256(package / "assets" / name),
-                    "source_span": {"page_number": number, "bbox": scale_bbox(block.get("bbox"), page["bbox"], original["width"], original["height"])},
-                    "caption_block_ids": [], "method": "marker-render", "origin_id": origin})
-    for asset in source_assets:
-        result.append({"id": identity("a-", asset["path"]), "path": asset["path"], "media_type": "image/png",
-            "sha256": asset["sha256"], "source_span": {"page_number": asset["page_number"], "bbox": asset["bbox"]},
-            "caption_block_ids": [], "method": "source-page-region-render"})
-    return result
 
 
 def _cached_evidence(probe, pdf, digest):
@@ -158,45 +129,24 @@ def convert_document(pdf: Path, destination: Path, options: ExportOptions = Expo
             atomic_json(review / "issues.json", {"status": "unsupported", "reason": ledger["reason"]})
             ledger["artifact_location"] = "review/" + key
         else:
-            source_assets, capture_errors = capture_images(pdf, source, stage)
-            if evidence_dir is not None:
-                raw, payloads, metadata, read_files = _cached_evidence(Path(evidence_dir).resolve(), pdf, digest)
-                metadata = {**metadata, "evidence_origin": "cached extraction; source evidence freshly collected"}
-                atomic_json(attempt / "cache-inputs.json", {"files": read_files, "limitation": "Hashes record reused bytes, not authenticity or source accuracy"})
-            else:
+            def extraction():
+                if evidence_dir is not None:
+                    raw, payloads, metadata, read_files = _cached_evidence(Path(evidence_dir).resolve(), pdf, digest)
+                    atomic_json(attempt / "cache-inputs.json", {"files": read_files, "limitation": "Hashes record reused bytes, not authenticity or source accuracy"})
+                    return raw, payloads, {**metadata, "evidence_origin": "cached extraction; source evidence freshly collected"}
                 from .marker_adapter import MARKER_CONFIG, extract, verify_model
                 metadata = {"config": MARKER_CONFIG, "model": verify_model(Path(model_dir).resolve()), "evidence_origin": "live extraction"}
                 extracted = extract(pdf, Path(model_dir).resolve())
-                raw, payloads = extracted.raw, extracted.images
-            atomic_json(attempt / "marker.raw.json", raw)
-            atomic_json(attempt / "processing.json", metadata)
-            assets = _assets(raw, payloads, source_assets, stage, source)
-            document = normalize(raw, source, identity_source, metadata, assets)
-            document["processing"]["environment_reference"] = f"../../diagnostics/{key}/attempt-01/environment.json"
-            for error in capture_errors:
-                document["quality"]["findings"].append(finding("SOURCE_IMAGE_CAPTURE_FAILED", "Independent image region could not be rendered.", stage="assets", page=error["page_number"], evidence=error))
-            validation = validate_document(document, source, stage)
-            document["quality"]["findings"] = validation["findings"]
-            atomic_json(attempt / "normalized.full.json", document)
-            selected = select_content(document, options)
-            if schema_errors(selected):
-                raise ValueError("Normalized/selected document does not conform to document-v1; see diagnostics")
-            extension = "json" if options.format == "json" else "md"
-            filename = f"document.UNVERIFIED.{extension}"
-            write_export(selected, stage / filename)
-            export_issues = validate_export(selected, stage / filename)
-            if export_issues:
-                selected["quality"]["findings"].extend(export_issues)
-                write_export(selected, stage / filename)
-            # Save all checks, including the final bytes, rather than declaring
-            # success because writing the export did not raise an exception.
-            validation["findings"] = selected["quality"]["findings"]
-            validation["export_findings"] = validate_export(selected, stage / filename)
-            if validation["export_findings"]:
-                raise ValueError("Export fidelity failed; unsafe draft retained only in _work and diagnostics")
+                return extracted.raw, extracted.images, metadata
+
+            built = build_package(pdf, source, identity_source, options, stage=stage, attempt_dir=attempt,
+                                  extraction=extraction, capture=capture_images,
+                                  environment_reference=f"../../diagnostics/{key}/attempt-01/environment.json")
+            selected = built["selected"]
             if selected["processing"]["implementation_sha256"] != ledger["implementation"]["sha256"]:
                 raise RuntimeError("Core files changed during conversion; refusing an inconsistent implementation identity")
-            atomic_json(stage / "validation.json", validation)
+            if built["status"] != "needs_review":
+                raise RuntimeError("Single-document cycle only produces review drafts; use the batch runner for validated routing")
             atomic_json(stage / "issues.json", {"status": "needs_review", "findings": selected["quality"]["findings"]})
             shutil.copyfile(pdf, stage / "source.pdf")
             if sha256(pdf) != digest or sha256(stage / "source.pdf") != digest:

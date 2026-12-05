@@ -62,7 +62,7 @@ def test_setup_never_imports_core_in_kernel_and_resets_old_selections(tmp_path, 
 
 
 def test_setup_install_failure_is_captured_and_downloadable_without_worker(tmp_path):
-    uploads = {"guidance_pdf_converter-0.1.1-py3-none-any.whl": b"fixture", "requirements-cpu.lock": (ROOT / "requirements-cpu.lock").read_bytes()}
+    uploads = {"guidance_pdf_converter-0.2.0-py3-none-any.whl": b"fixture", "requirements-cpu.lock": (ROOT / "requirements-cpu.lock").read_bytes()}
     downloads = []
     real_import = builtins.__import__
     def fail(*args, **kwargs):
